@@ -67,7 +67,9 @@ class ClienteVision:
                     json=cuerpo, timeout=self.timeout,
                 )
                 r.raise_for_status()
-                return r.json()["choices"][0]["message"]["content"]
+                # qwen4 puede devolver content null en un 200: sin esto el pipeline
+                # revienta con None.strip() en la extracción de figuras.
+                return r.json()["choices"][0]["message"].get("content") or ""
             except requests.HTTPError as e:
                 ultimo_error = str(e)
                 status = e.response.status_code if e.response is not None else None
