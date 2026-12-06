@@ -29,7 +29,7 @@ class ClienteVision:
     """Cliente mínimo. `reasoning_effort=minimal` evita que qwen3.6 razone >120 s."""
 
     def __init__(self, api_key: str | None = None, base_url: str | None = None, modelo: str | None = None,
-                 timeout: int = 180, reintentos: int = 3):
+                 timeout: int = 180, reintentos: int = 5):
         self.key = api_key or os.environ.get("OPENAI_API_KEY", "")
         if not self.key:
             raise RuntimeError("Falta OPENAI_API_KEY: expórtala en el entorno o pásala como api_key.")
@@ -75,6 +75,11 @@ class ClienteVision:
                 status = e.response.status_code if e.response is not None else None
                 if status in (401, 403, 404):
                     break  # error permanente: reintentar no va a cambiar nada
+                if status == 429 and intento < self.reintentos - 1:
+                    # el gateway limita concurrencia: 429 sostenido necesita esperas
+                    # amplias, no el backoff corto de 2**n
+                    time.sleep(20 * (intento + 1))
+                    continue
             except Exception as e:  # noqa: BLE001 — reintentos ante red/API
                 ultimo_error = str(e)
             if intento < self.reintentos - 1:
